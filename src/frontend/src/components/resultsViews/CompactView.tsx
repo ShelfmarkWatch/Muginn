@@ -2,9 +2,11 @@ import { useState } from 'react';
 
 import { useSearchMode } from '../../contexts/SearchModeContext';
 import type { Book, ButtonStateInfo } from '../../types';
+import type { WatchlistEntry } from '../../types/watchlist';
 import { bookSupportsTargets } from '../../utils/bookTargetLoader';
 import { BookActionButton } from '../BookActionButton';
 import { BookTargetDropdown } from '../BookTargetDropdown';
+import { WatchlistButton } from '../WatchlistButton';
 import { DisplayFieldBadges, DisplayFieldIcon } from '../shared';
 
 const SkeletonLoader = () => (
@@ -21,6 +23,9 @@ interface CompactViewProps {
   animationDelay?: number;
   showSeriesPosition?: boolean;
   onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
+  getWatchlistEntry?: (book: Book) => WatchlistEntry | null;
+  onWatchlistSaved?: (entry: WatchlistEntry, created: boolean) => void;
+  onWatchlistRemoved?: (entryId: number) => void;
 }
 
 export const CompactView = ({
@@ -33,7 +38,11 @@ export const CompactView = ({
   animationDelay = 0,
   showSeriesPosition = false,
   onShowToast,
+  getWatchlistEntry,
+  onWatchlistSaved,
+  onWatchlistRemoved,
 }: CompactViewProps) => {
+  const watchlistEntry = getWatchlistEntry ? getWatchlistEntry(book) : null;
   const { searchMode } = useSearchMode();
   const [isLoadingDetails, setIsLoadingDetails] = useState(false);
   const [isLoadingReleases, setIsLoadingReleases] = useState(false);
@@ -152,6 +161,15 @@ export const CompactView = ({
                 onOpenChange={setDropdownOpen}
               />
             )}
+            <WatchlistButton
+              book={book}
+              entry={watchlistEntry}
+              onSaved={onWatchlistSaved}
+              onRemoved={onWatchlistRemoved}
+              onError={() => onShowToast?.('Failed to update watchlist', 'error')}
+              size="sm"
+              className="h-8 w-8 bg-white/95 shadow-lg hover:scale-110 dark:bg-neutral-800/95"
+            />
             <button
               type="button"
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-lg transition-all duration-300 hover:scale-110 dark:bg-neutral-800/95"
@@ -241,6 +259,14 @@ export const CompactView = ({
                   <div className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
                 )}
               </button>
+              <WatchlistButton
+                book={book}
+                entry={watchlistEntry}
+                onSaved={onWatchlistSaved}
+                onRemoved={onWatchlistRemoved}
+                onError={() => onShowToast?.('Failed to update watchlist', 'error')}
+                size="sm"
+              />
               <BookActionButton
                 book={book}
                 buttonState={buttonState}
