@@ -1,0 +1,57 @@
+# Shelfmark — home lab build
+# Builds from the local Muginn fork (shelfmark-lite target, no Chromium).
+# Pair with an external bypasser (FlareSolverr / Flaresolverr2) if needed.
+#
+# Usage:
+#   docker compose -f docker-compose.homelab.yml up -d --build
+#
+# To rebuild after a git pull:
+#   docker compose -f docker-compose.homelab.yml up -d --build --no-deps
+
+services:
+  shelfmark:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: shelfmark-lite
+    image: shelfmark-muginn:latest          # local tag — no registry push needed
+    container_name: shelfmark
+    restart: unless-stopped
+
+    environment:
+      # ── Identity ──────────────────────────────────────────────────────────
+      PUID: 1000
+      PGID: 1000
+      TZ: America/Edmonton
+
+      # ── Auth ──────────────────────────────────────────────────────────────
+      # Basic auth — set a strong password before first run.
+      AUTH_MODE: basic
+      BASIC_AUTH_USERNAME: admin
+      BASIC_AUTH_PASSWORD: changeme
+
+      # ── External bypasser (uncomment + set URL if using FlareSolverr) ─────
+      USING_EXTERNAL_BYPASSER: "true"
+      # EXT_BYPASSER_URL: http://flaresolverr:8191
+
+      # ── Optional tuning ───────────────────────────────────────────────────
+      # LOG_LEVEL: info
+      # FLASK_PORT: 8084    # only change if you also change the ports mapping
+
+    ports:
+      - "8084:8084"
+
+    volumes:
+      # Host path → container path
+      # Adjust the left side to match your actual server paths.
+      - /mnt/data/shelfmark/config:/config       # persistent app config + SQLite DB
+      - /mnt/data/books:/books                   # book download destination
+      # If you use a torrent/usenet client, mirror its download path exactly:
+      # - /mnt/data/downloads:/mnt/data/downloads
+
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8084/api/health"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
