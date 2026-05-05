@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useSearchMode } from '../contexts/SearchModeContext';
 import { SORT_OPTIONS } from '../data/filterOptions';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useWatchlist } from '../hooks/useWatchlist';
 import type { Book, ButtonStateInfo, SortOption } from '../types';
 import { Dropdown } from './Dropdown';
 import { CardView } from './resultsViews/CardView';
@@ -57,6 +58,7 @@ export const ResultsSection = ({
   resultsSourceUrl,
 }: ResultsSectionProps) => {
   const { searchMode } = useSearchMode();
+  const { getEntryForBook, handleSaved, handleRemoved } = useWatchlist();
   const activeViewClasses =
     searchMode === 'universal'
       ? 'bg-emerald-600 text-white hover:bg-emerald-700'
@@ -208,6 +210,9 @@ export const ResultsSection = ({
           getUniversalButtonState={getUniversalButtonState}
           showSeriesPosition={sortValue === 'series_order'}
           onShowToast={onShowToast}
+          getWatchlistEntry={getEntryForBook}
+          onWatchlistSaved={handleSaved}
+          onWatchlistRemoved={handleRemoved}
         />
       ) : (
         <div
@@ -234,6 +239,9 @@ export const ResultsSection = ({
                 animationDelay={animationDelay}
                 showSeriesPosition={sortValue === 'series_order'}
                 onShowToast={onShowToast}
+                getWatchlistEntry={getEntryForBook}
+                onWatchlistSaved={handleSaved}
+                onWatchlistRemoved={handleRemoved}
               />
             ) : (
               <CompactView
@@ -247,6 +255,9 @@ export const ResultsSection = ({
                 animationDelay={animationDelay}
                 showSeriesPosition={sortValue === 'series_order'}
                 onShowToast={onShowToast}
+                getWatchlistEntry={getEntryForBook}
+                onWatchlistSaved={handleSaved}
+                onWatchlistRemoved={handleRemoved}
               />
             );
           })}

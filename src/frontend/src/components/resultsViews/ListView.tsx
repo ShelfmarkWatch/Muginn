@@ -2,10 +2,12 @@ import { useState } from 'react';
 
 import { useSearchMode } from '../../contexts/SearchModeContext';
 import type { Book, ButtonStateInfo, DisplayField } from '../../types';
+import type { WatchlistEntry } from '../../types/watchlist';
 import { bookSupportsTargets } from '../../utils/bookTargetLoader';
 import { getFormatColor, getLanguageColor } from '../../utils/colorMaps';
 import { BookActionButton } from '../BookActionButton';
 import { BookTargetDropdown } from '../BookTargetDropdown';
+import { WatchlistButton } from '../WatchlistButton';
 import { DisplayFieldIcon, DisplayFieldBadge } from '../shared';
 
 interface ListViewProps {
@@ -17,6 +19,9 @@ interface ListViewProps {
   getUniversalButtonState: (bookId: string) => ButtonStateInfo;
   showSeriesPosition?: boolean;
   onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
+  getWatchlistEntry?: (book: Book) => WatchlistEntry | null;
+  onWatchlistSaved?: (entry: WatchlistEntry, created: boolean) => void;
+  onWatchlistRemoved?: (entryId: number) => void;
 }
 
 const getKeyedDisplayFields = (fields: DisplayField[]) => {
@@ -88,6 +93,9 @@ export const ListView = ({
   getUniversalButtonState,
   showSeriesPosition = false,
   onShowToast,
+  getWatchlistEntry,
+  onWatchlistSaved,
+  onWatchlistRemoved,
 }: ListViewProps) => {
   const { searchMode } = useSearchMode();
   const [detailsLoadingId, setDetailsLoadingId] = useState<string | null>(null);
@@ -298,6 +306,13 @@ export const ListView = ({
                       onOpenChange={(isOpen) => setOpenDropdownBookId(isOpen ? book.id : null)}
                     />
                   )}
+                  <WatchlistButton
+                    book={book}
+                    entry={getWatchlistEntry ? getWatchlistEntry(book) : null}
+                    onSaved={onWatchlistSaved}
+                    onRemoved={onWatchlistRemoved}
+                    onError={() => onShowToast?.('Failed to update watchlist', 'error')}
+                  />
                   <button
                     type="button"
                     className="hover-action flex items-center justify-center rounded-full p-1.5 text-gray-600 transition-all duration-200 sm:p-2 dark:text-gray-200"
