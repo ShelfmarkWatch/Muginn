@@ -35,6 +35,8 @@ interface HeaderProps {
   isAdvancedActive?: boolean;
   isLoading?: boolean;
   onDownloadsClick?: () => void;
+  onWatchlistClick?: () => void;
+  watchlistCount?: number;
   onSettingsClick?: () => void;
   isAdmin?: boolean;
   canAccessSettings?: boolean;
@@ -95,6 +97,8 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
       isAdvancedActive = false,
       isLoading = false,
       onDownloadsClick,
+      onWatchlistClick,
+      watchlistCount = 0,
       onSettingsClick,
       isAdmin = false,
       canAccessSettings,
@@ -362,6 +366,39 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
             </svg>
             {!showIconsOnly && <span className="text-sm font-medium">Go To Library</span>}
           </a>
+        )}
+
+        {/* Watchlist Button */}
+        {onWatchlistClick && (
+          <button
+            type="button"
+            onClick={onWatchlistClick}
+            className="hover-action relative flex items-center gap-2 rounded-full px-3 py-2 text-gray-900 transition-all duration-200 dark:text-gray-100"
+            aria-label="View watchlist"
+            title="Watchlist"
+          >
+            <div className="relative">
+              <svg
+                className="h-5 w-5"
+                fill={watchlistCount > 0 ? 'currentColor' : 'none'}
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+                strokeWidth="1.5"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0 1 11.186 0Z"
+                />
+              </svg>
+              {watchlistCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-amber-500 text-[0.55rem] font-bold text-white">
+                  {watchlistCount > 99 ? '99+' : watchlistCount}
+                </span>
+              )}
+            </div>
+            <span className="hidden text-sm font-medium sm:inline">Watchlist</span>
+          </button>
         )}
 
         {/* Activity Button */}

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { useState, useCallback, useRef, useMemo } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { ActivitySidebar } from './components/activity';
 import { AdvancedFilters } from './components/AdvancedFilters';
@@ -43,6 +43,7 @@ import { useToast } from './hooks/useToast';
 import { useUrlSearch } from './hooks/useUrlSearch';
 import { primeUsersCache } from './hooks/useUsersFetch';
 import { LoginPage } from './pages/LoginPage';
+import { WatchlistPage } from './pages/WatchlistPage';
 import {
   getSourceRecordInfo,
   getMetadataBookInfo,
@@ -58,6 +59,7 @@ import {
   isApiResponseError,
   updateSelfUser,
   setBookTargetState,
+  getWatchlistSummary,
   type DownloadReleasePayload,
 } from './services/api';
 import type {
@@ -260,8 +262,17 @@ const AdminSettingsWarmupMount = () => {
 
 function App() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const [watchlistCount, setWatchlistCount] = useState(0);
   const { toasts, showToast, removeToast } = useToast();
   const { socket } = useSocket();
+
+  // Seed the watchlist badge count on mount
+  useMountEffect(() => {
+    void getWatchlistSummary()
+      .then(({ count }) => setWatchlistCount(count))
+      .catch(() => { /* badge stays 0 on error — non-critical */ });
+  });
 
   // Realtime status with WebSocket and polling fallback
   // Socket connection is managed by SocketProvider in main.tsx
@@ -2423,6 +2434,8 @@ function App() {
           activeQueryTarget={effectiveActiveQueryTarget}
           onQueryTargetChange={setActiveQueryTarget}
           activeQueryField={activeQueryField}
+          onWatchlistClick={() => navigate(location.pathname === '/watchlist' ? '/' : '/watchlist')}
+          watchlistCount={watchlistCount}
         />
       </div>
 
@@ -2475,7 +2488,14 @@ function App() {
               : undefined
           }
         >
-          <SearchSection
+          {location.pathname === '/watchlist' ? (
+            <WatchlistPage
+              onShowToast={showToast}
+              requestsEnabled={requestsPolicyEnabled}
+              onCountChange={setWatchlistCount}
+            />
+          ) : null}
+          {location.pathname !== '/watchlist' && <SearchSection
             onSearch={handleSearchDispatch}
             isLoading={isSearching}
             isInitialState={isInitialState}
@@ -2507,9 +2527,9 @@ function App() {
             activeMetadataProvider={effectiveMetadataProvider}
             onMetadataProviderChange={handleMetadataProviderChange}
             isAdmin={requestRoleIsAdmin}
-          />
+          />}
 
-          <ResultsSection
+          {location.pathname !== '/watchlist' && <ResultsSection
             books={books}
             visible={hasResults}
             onDetails={handleShowDetails}
@@ -2548,7 +2568,7 @@ function App() {
             totalFound={totalFound}
             onShowToast={showToast}
             resultsSourceUrl={resultsSourceUrl}
-          />
+          />}
 
           {selectedBook && (
             <DetailsModal
