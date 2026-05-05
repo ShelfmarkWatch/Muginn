@@ -14,6 +14,13 @@ import type {
   MetadataSearchConfig,
 } from '../types';
 import type {
+  AddToWatchlistPayload,
+  UpdateWatchlistNotePayload,
+  WatchlistEntry,
+  WatchlistListResponse,
+  WatchlistSummary,
+} from '../types/watchlist';
+import type {
   ActionResult,
   SettingsField,
   SettingsResponse,
@@ -59,6 +66,8 @@ const API = {
   activityDismiss: `${API_BASE}/activity/dismiss`,
   activityDismissMany: `${API_BASE}/activity/dismiss-many`,
   activityHistory: `${API_BASE}/activity/history`,
+  watchlistSummary: `${API_BASE}/watchlist/summary`,
+  watchlist: `${API_BASE}/watchlist`,
 };
 
 // Custom error class for authentication failures
@@ -988,6 +997,81 @@ export const getAdminSettingsOverridesSummary = async (
 
 export const getSelfUserEditContext = async (): Promise<SelfUserEditContext> => {
   return fetchJSON<SelfUserEditContext>(`${API_BASE}/users/me/edit-context`);
+};
+
+// ---------------------------------------------------------------------------
+// Watchlist API
+// ---------------------------------------------------------------------------
+
+export const getWatchlistSummary = async (): Promise<WatchlistSummary> => {
+  return fetchJSON<WatchlistSummary>(API.watchlistSummary);
+};
+
+export const listWatchlistEntries = async (
+  statuses?: string[],
+): Promise<WatchlistListResponse> => {
+  const params = new URLSearchParams();
+  if (statuses && statuses.length > 0) {
+    params.set('status', statuses.join(','));
+  }
+  const qs = params.toString();
+  return fetchJSON<WatchlistListResponse>(`${API.watchlist}${qs ? `?${qs}` : ''}`);
+};
+
+export const addToWatchlist = async (
+  payload: AddToWatchlistPayload,
+): Promise<{ entry: WatchlistEntry; created: boolean }> => {
+  const res = await fetch(API.watchlist, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    let errorMessage = `${res.status} ${res.statusText}`;
+    try {
+      const data = (await res.json()) as Record<string, unknown>;
+      if (typeof data.error === 'string') {
+        errorMessage = data.error;
+      }
+    } catch (_) {
+      // ignore parse failure
+    }
+    if (res.status === 401) throw new AuthenticationError(errorMessage);
+    throw new Error(errorMessage);
+  }
+
+  const entry = (await res.json()) as WatchlistEntry;
+  return { entry, created: res.status === 201 };
+};
+
+export const removeFromWatchlist = async (entryId: number): Promise<void> => {
+  await fetchJSON(`${API.watchlist}/${encodeURIComponent(String(entryId))}`, {
+    method: 'DELETE',
+  });
+};
+
+export const requestWatchlistEntry = async (
+  entryId: number,
+): Promise<{ entry: WatchlistEntry; request: RequestRecord }> => {
+  return fetchJSON<{ entry: WatchlistEntry; request: RequestRecord }>(
+    `${API.watchlist}/${encodeURIComponent(String(entryId))}/request`,
+    { method: 'POST', body: JSON.stringify({}) },
+  );
+};
+
+export const updateWatchlistNote = async (
+  entryId: number,
+  payload: UpdateWatchlistNotePayload,
+): Promise<WatchlistEntry> => {
+  return fetchJSON<WatchlistEntry>(
+    `${API.watchlist}/${encodeURIComponent(String(entryId))}/note`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    },
+  );
 };
 
 export const updateSelfUser = async (
