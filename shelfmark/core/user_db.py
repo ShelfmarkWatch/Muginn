@@ -113,6 +113,35 @@ WHERE dismissed_at IS NOT NULL AND cleared_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_activity_view_state_hidden
 ON activity_view_state (viewer_scope, item_type, item_key)
 WHERE dismissed_at IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS watchlist_entries (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id         INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    status          TEXT NOT NULL DEFAULT 'saved',
+    provider        TEXT,
+    provider_id     TEXT,
+    title           TEXT NOT NULL,
+    author          TEXT,
+    year            TEXT,
+    isbn_13         TEXT,
+    asin            TEXT,
+    cover_url       TEXT,
+    series_name     TEXT,
+    series_position REAL,
+    content_type    TEXT NOT NULL DEFAULT 'ebook',
+    book_data       TEXT NOT NULL,
+    request_id      INTEGER REFERENCES download_requests(id) ON DELETE SET NULL,
+    note            TEXT,
+    added_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_watchlist_entries_user_status
+ON watchlist_entries (user_id, status, added_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_watchlist_entries_user_provider
+ON watchlist_entries (user_id, provider, provider_id)
+WHERE provider IS NOT NULL AND provider_id IS NOT NULL AND status != 'removed';
 """
 
 
@@ -203,6 +232,7 @@ class UserDB:
                 self._migrate_request_delivery_columns(conn)
                 self._migrate_download_history_queued_at(conn)
                 self._migrate_download_history_retry_payload(conn)
+                self._migrate_watchlist_entries(conn)
                 conn.commit()
                 # WAL mode must be changed outside an open transaction.
                 conn.execute("PRAGMA journal_mode=WAL")
@@ -269,6 +299,14 @@ class UserDB:
         column_names = {str(col["name"]) for col in columns}
         if "retry_payload" not in column_names:
             conn.execute("ALTER TABLE download_history ADD COLUMN retry_payload TEXT")
+
+    def _migrate_watchlist_entries(self, conn: sqlite3.Connection) -> None:
+        """Ensure watchlist_entries table exists for existing installs.
+
+        The table and indexes are created by _CREATE_TABLES_SQL via CREATE TABLE IF NOT EXISTS,
+        so this method is a no-op on fresh installs.  It exists so that future column additions
+        can be appended here following the same pattern as the other _migrate_* methods.
+        """
 
     def create_user(
         self,
