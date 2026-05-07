@@ -231,6 +231,42 @@ CREATE TABLE IF NOT EXISTS release_scan_runs (
     candidates_updated INTEGER NOT NULL DEFAULT 0,
     error_message   TEXT
 );
+
+-- ---------------------------------------------------------------------------
+-- Author Watch
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS author_watches (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id                 INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    author_name             TEXT NOT NULL,
+    hardcover_author_id     INTEGER,
+    openlibrary_author_key  TEXT,
+    -- 'request' | 'watchlist'
+    auto_action             TEXT NOT NULL DEFAULT 'request',
+    content_type            TEXT NOT NULL DEFAULT 'ebook',
+    enabled                 INTEGER NOT NULL DEFAULT 1,
+    last_scanned_at         TIMESTAMP,
+    added_at                TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_author_watches_user
+ON author_watches (user_id, enabled, added_at DESC);
+
+CREATE TABLE IF NOT EXISTS author_watch_seen_books (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    watch_id        INTEGER NOT NULL REFERENCES author_watches(id) ON DELETE CASCADE,
+    provider        TEXT NOT NULL,
+    provider_id     TEXT NOT NULL,
+    title           TEXT NOT NULL,
+    first_seen_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- 'requested' | 'watchlisted' | 'skipped'
+    action_taken    TEXT,
+    UNIQUE(watch_id, provider, provider_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_author_watch_seen_books_watch
+ON author_watch_seen_books (watch_id);
 """
 
 
@@ -323,6 +359,7 @@ class UserDB:
                 self._migrate_download_history_retry_payload(conn)
                 self._migrate_watchlist_entries(conn)
                 self._migrate_new_releases(conn)
+                self._migrate_author_watches(conn)
                 conn.commit()
                 # WAL mode must be changed outside an open transaction.
                 conn.execute("PRAGMA journal_mode=WAL")
@@ -406,6 +443,14 @@ class UserDB:
         EXISTS, so this is a no-op on fresh installs.  Future column additions should
         be appended here following the ALTER TABLE pattern used by the other _migrate_*
         methods above.
+        """
+
+    def _migrate_author_watches(self, conn: sqlite3.Connection) -> None:
+        """Ensure Author Watch tables exist for existing installs.
+
+        Both tables (author_watches, author_watch_seen_books) are created by
+        _CREATE_TABLES_SQL via CREATE TABLE IF NOT EXISTS, so this is a no-op on
+        fresh installs.  Future column additions should be appended here.
         """
 
     def create_user(
