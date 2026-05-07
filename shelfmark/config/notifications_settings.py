@@ -27,6 +27,9 @@ _ADMIN_EVENT_OPTIONS = [
     {"value": NotificationEvent.REQUEST_REJECTED.value, "label": "Request rejected"},
     {"value": NotificationEvent.DOWNLOAD_COMPLETE.value, "label": "Download complete"},
     {"value": NotificationEvent.DOWNLOAD_FAILED.value, "label": "Download failed"},
+    {"value": NotificationEvent.NEW_RELEASE_DETECTED.value, "label": "New release detected"},
+    {"value": NotificationEvent.DAILY_RELEASE_SUMMARY.value, "label": "Daily release summary"},
+    {"value": NotificationEvent.RELEASE_SCAN_FAILED.value, "label": "Release scan failed"},
 ]
 _ROUTE_EVENT_OPTIONS = [
     {"value": _ROUTE_EVENT_ALL, "label": "All"},

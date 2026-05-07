@@ -68,7 +68,7 @@ def new_releases_settings() -> list[SettingsField]:
             label="Minimum confidence threshold",
             description=(
                 "Candidates with a confidence score below this value are discarded. "
-                "The default (45) corresponds to the "possible" confidence band floor."
+                "The default (45) corresponds to the 'possible' confidence band floor."
             ),
             default=45,
             min_value=0,

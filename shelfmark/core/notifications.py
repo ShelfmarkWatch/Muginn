@@ -71,6 +71,9 @@ class NotificationEvent(StrEnum):
     REQUEST_REJECTED = "request_rejected"
     DOWNLOAD_COMPLETE = "download_complete"
     DOWNLOAD_FAILED = "download_failed"
+    NEW_RELEASE_DETECTED = "new_release_detected"
+    DAILY_RELEASE_SUMMARY = "daily_release_summary"
+    RELEASE_SCAN_FAILED = "release_scan_failed"
 
 
 @dataclass
@@ -326,6 +329,9 @@ def _resolve_notify_type(event: NotificationEvent) -> object:
             NotificationEvent.REQUEST_REJECTED: "warning",
             NotificationEvent.DOWNLOAD_COMPLETE: "success",
             NotificationEvent.DOWNLOAD_FAILED: "failure",
+            NotificationEvent.NEW_RELEASE_DETECTED: "info",
+            NotificationEvent.DAILY_RELEASE_SUMMARY: "info",
+            NotificationEvent.RELEASE_SCAN_FAILED: "failure",
         }
         return fallback[event]
 
@@ -335,6 +341,9 @@ def _resolve_notify_type(event: NotificationEvent) -> object:
         NotificationEvent.REQUEST_REJECTED: apprise.NotifyType.WARNING,
         NotificationEvent.DOWNLOAD_COMPLETE: apprise.NotifyType.SUCCESS,
         NotificationEvent.DOWNLOAD_FAILED: apprise.NotifyType.FAILURE,
+        NotificationEvent.NEW_RELEASE_DETECTED: apprise.NotifyType.INFO,
+        NotificationEvent.DAILY_RELEASE_SUMMARY: apprise.NotifyType.INFO,
+        NotificationEvent.RELEASE_SCAN_FAILED: apprise.NotifyType.FAILURE,
     }
     return mapping[event]
 
@@ -363,6 +372,17 @@ def _render_message(context: NotificationContext) -> tuple[str, str]:
         )
     if event == NotificationEvent.DOWNLOAD_COMPLETE:
         return "Download Complete", f'"{title}" by {author} downloaded successfully.'
+
+    if event == NotificationEvent.NEW_RELEASE_DETECTED:
+        return "New Release Detected", f'A new release by {author} was found: "{title}"'
+    if event == NotificationEvent.DAILY_RELEASE_SUMMARY:
+        # For DAILY_RELEASE_SUMMARY, `title` carries the summary line (e.g. "3 new release
+        # candidate(s) found") and `author` is intentionally empty.
+        summary = _clean_text(context.title, "New releases found")
+        return "New Releases Summary", summary
+    if event == NotificationEvent.RELEASE_SCAN_FAILED:
+        error_message = _clean_text(context.error_message, "Unknown error")
+        return "Release Scan Failed", f"The release scanner encountered an error: {error_message}"
 
     error_message = _clean_text(context.error_message, "")
     error_line = f"\nError: {error_message}" if error_message else ""
