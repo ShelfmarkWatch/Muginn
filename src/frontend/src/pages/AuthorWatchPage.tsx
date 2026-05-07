@@ -135,7 +135,6 @@ function WatchCard({ watch, onRemove, onToggle, onScan }: WatchCardProps) {
               {new Date(watch.last_scanned_at).toLocaleDateString(undefined, {
                 month: 'short',
                 day: 'numeric',
-                year: 'numeric',
               })}
             </p>
           ) : (
