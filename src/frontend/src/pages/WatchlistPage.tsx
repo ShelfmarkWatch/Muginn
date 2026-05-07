@@ -15,10 +15,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import {
+  listAuthorWatches,
   listWatchlistEntries,
+  removeAuthorWatch,
   removeFromWatchlist,
   requestWatchlistEntry,
+  updateAuthorWatch,
 } from '../services/api';
+import type { AuthorWatch, AutoAction } from '../types/authorWatch';
 import type { WatchlistEntry } from '../types/watchlist';
 
 // ---------------------------------------------------------------------------
@@ -31,6 +35,179 @@ interface WatchlistPageProps {
   requestsEnabled?: boolean;
   /** Called with the new total count whenever entries are loaded or removed. */
   onCountChange?: (count: number) => void;
+}
+
+// ---------------------------------------------------------------------------
+// Watched Authors — inline section shown above the book list
+// ---------------------------------------------------------------------------
+
+function AutoActionBadge({ action }: { action: AutoAction }) {
+  if (action === 'request') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">
+        Auto-Request
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+      Auto-Watchlist
+    </span>
+  );
+}
+
+interface WatchedAuthorsSectionProps {
+  onShowToast: (message: string, type: 'success' | 'error' | 'info') => void;
+}
+
+function WatchedAuthorsSection({ onShowToast }: WatchedAuthorsSectionProps) {
+  const [watches, setWatches] = useState<AuthorWatch[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
+  const [removingIds, setRemovingIds] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const { watches: fetched } = await listAuthorWatches();
+        setWatches(
+          fetched.sort(
+            (a, b) => new Date(b.added_at).getTime() - new Date(a.added_at).getTime(),
+          ),
+        );
+      } catch {
+        // Non-fatal — section simply won't show
+      } finally {
+        setIsLoading(false);
+      }
+    })();
+  }, []);
+
+  const handleToggle = useCallback(
+    async (watch: AuthorWatch) => {
+      const newEnabled = watch.enabled === 0;
+      setTogglingIds((prev) => new Set(prev).add(watch.id));
+      try {
+        const updated = await updateAuthorWatch(watch.id, { enabled: newEnabled });
+        setWatches((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
+      } catch {
+        onShowToast('Failed to update watch', 'error');
+      } finally {
+        setTogglingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(watch.id);
+          return next;
+        });
+      }
+    },
+    [onShowToast],
+  );
+
+  const handleRemove = useCallback(
+    async (watch: AuthorWatch) => {
+      setRemovingIds((prev) => new Set(prev).add(watch.id));
+      try {
+        await removeAuthorWatch(watch.id);
+        setWatches((prev) => prev.filter((w) => w.id !== watch.id));
+        onShowToast(`Stopped watching ${watch.author_name}`, 'info');
+      } catch {
+        onShowToast('Failed to remove watch', 'error');
+      } finally {
+        setRemovingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(watch.id);
+          return next;
+        });
+      }
+    },
+    [onShowToast],
+  );
+
+  // Don't render the section at all while loading or if there are no watches
+  if (isLoading || watches.length === 0) return null;
+
+  return (
+    <section className="mb-8">
+      <h2 className="mb-3 text-xs font-semibold tracking-widest uppercase opacity-50">
+        Watched Authors ({watches.length})
+      </h2>
+      <div className="flex flex-col gap-2">
+        {watches.map((watch) => {
+          const isEnabled = watch.enabled === 1;
+          const isToggling = togglingIds.has(watch.id);
+          const isRemoving = removingIds.has(watch.id);
+          return (
+            <div
+              key={watch.id}
+              className="flex items-center gap-3 rounded-xl px-4 py-3"
+              style={{
+                background: 'var(--bg-soft)',
+                opacity: isEnabled ? 1 : 0.6,
+              }}
+            >
+              {/* Author name */}
+              <span className="min-w-0 flex-1 truncate text-sm font-medium" title={watch.author_name}>
+                {watch.author_name}
+              </span>
+
+              {/* Badges */}
+              <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
+                <AutoActionBadge action={watch.auto_action} />
+                {watch.last_scanned_at && (
+                  <span className="text-xs opacity-40">
+                    Scanned{' '}
+                    {new Date(watch.last_scanned_at).toLocaleDateString(undefined, {
+                      month: 'short',
+                      day: 'numeric',
+                    })}
+                  </span>
+                )}
+              </div>
+
+              {/* Enabled toggle */}
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isEnabled}
+                onClick={() => void handleToggle(watch)}
+                disabled={isToggling}
+                className={[
+                  'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent',
+                  'transition-colors duration-200 focus:outline-none disabled:cursor-wait disabled:opacity-60',
+                  isEnabled ? 'bg-amber-500' : 'bg-gray-300 dark:bg-gray-600',
+                ].join(' ')}
+                aria-label={isEnabled ? 'Pause watch' : 'Resume watch'}
+              >
+                <span
+                  className={[
+                    'pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform duration-200',
+                    isEnabled ? 'translate-x-4' : 'translate-x-0',
+                  ].join(' ')}
+                />
+              </button>
+
+              {/* Remove */}
+              <button
+                type="button"
+                onClick={() => void handleRemove(watch)}
+                disabled={isRemoving}
+                className="hover-action flex shrink-0 items-center justify-center rounded-full p-1.5 text-gray-500 transition-all duration-200 hover:text-red-500 disabled:cursor-wait disabled:opacity-50 dark:text-gray-400 dark:hover:text-red-400"
+                aria-label={`Remove watch for ${watch.author_name}`}
+              >
+                {isRemoving ? (
+                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                ) : (
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.5}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                  </svg>
+                )}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -356,6 +533,9 @@ export function WatchlistPage({ onShowToast, requestsEnabled = false, onCountCha
           </span>
         )}
       </div>
+
+      {/* Watched Authors — self-contained section, hides itself when empty */}
+      <WatchedAuthorsSection onShowToast={onShowToast} />
 
       {/* Loading skeleton */}
       {isLoading && (

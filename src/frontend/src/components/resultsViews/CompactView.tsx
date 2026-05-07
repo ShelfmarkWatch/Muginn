@@ -6,6 +6,7 @@ import type { WatchlistEntry } from '../../types/watchlist';
 import { bookSupportsTargets } from '../../utils/bookTargetLoader';
 import { BookActionButton } from '../BookActionButton';
 import { BookTargetDropdown } from '../BookTargetDropdown';
+import { AuthorWatchBookButton } from '../AuthorWatchBookButton';
 import { WatchlistButton } from '../WatchlistButton';
 import { DisplayFieldBadges, DisplayFieldIcon } from '../shared';
 
@@ -26,6 +27,8 @@ interface CompactViewProps {
   getWatchlistEntry?: (book: Book) => WatchlistEntry | null;
   onWatchlistSaved?: (entry: WatchlistEntry, created: boolean) => void;
   onWatchlistRemoved?: (entryId: number) => void;
+  isWatchingAuthor?: (book: Book) => boolean;
+  onAuthorWatchAdded?: (watch: import('../../types/authorWatch').AuthorWatch) => void;
 }
 
 export const CompactView = ({
@@ -41,6 +44,8 @@ export const CompactView = ({
   getWatchlistEntry,
   onWatchlistSaved,
   onWatchlistRemoved,
+  isWatchingAuthor,
+  onAuthorWatchAdded,
 }: CompactViewProps) => {
   const watchlistEntry = getWatchlistEntry ? getWatchlistEntry(book) : null;
   const { searchMode } = useSearchMode();
@@ -170,6 +175,16 @@ export const CompactView = ({
               size="sm"
               className="h-8 w-8 bg-white/95 shadow-lg hover:scale-110 dark:bg-neutral-800/95"
             />
+            {book.author && (
+              <AuthorWatchBookButton
+                authorName={book.author}
+                isWatching={isWatchingAuthor ? isWatchingAuthor(book) : false}
+                onAdded={onAuthorWatchAdded}
+                onError={() => onShowToast?.('Failed to add author watch', 'error')}
+                size="sm"
+                className="h-8 w-8 bg-white/95 shadow-lg hover:scale-110 dark:bg-neutral-800/95"
+              />
+            )}
             <button
               type="button"
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-lg transition-all duration-300 hover:scale-110 dark:bg-neutral-800/95"
@@ -267,6 +282,15 @@ export const CompactView = ({
                 onError={() => onShowToast?.('Failed to update watchlist', 'error')}
                 size="sm"
               />
+              {book.author && (
+                <AuthorWatchBookButton
+                  authorName={book.author}
+                  isWatching={isWatchingAuthor ? isWatchingAuthor(book) : false}
+                  onAdded={onAuthorWatchAdded}
+                  onError={() => onShowToast?.('Failed to add author watch', 'error')}
+                  size="sm"
+                />
+              )}
               <BookActionButton
                 book={book}
                 buttonState={buttonState}

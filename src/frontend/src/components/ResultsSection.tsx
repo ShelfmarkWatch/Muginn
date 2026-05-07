@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { useSearchMode } from '../contexts/SearchModeContext';
 import { SORT_OPTIONS } from '../data/filterOptions';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useAuthorWatch } from '../hooks/useAuthorWatch';
 import { useWatchlist } from '../hooks/useWatchlist';
 import type { Book, ButtonStateInfo, SortOption } from '../types';
+import type { AuthorWatch } from '../types/authorWatch';
 import { Dropdown } from './Dropdown';
 import { CardView } from './resultsViews/CardView';
 import { CompactView } from './resultsViews/CompactView';
@@ -59,6 +61,18 @@ export const ResultsSection = ({
 }: ResultsSectionProps) => {
   const { searchMode } = useSearchMode();
   const { getEntryForBook, handleSaved, handleRemoved } = useWatchlist();
+  const { watches: authorWatches, handleAdded: handleAuthorWatchAdded } = useAuthorWatch();
+  const watchedAuthorNames = new Set(
+    authorWatches.map((w) => w.author_name.trim().toLowerCase()),
+  );
+  const isWatchingAuthor = (book: Book): boolean => {
+    if (!book.author) return false;
+    return watchedAuthorNames.has(book.author.trim().toLowerCase());
+  };
+  const handleAuthorAdded = (watch: AuthorWatch) => {
+    handleAuthorWatchAdded(watch);
+    onShowToast?.(`Now watching ${watch.author_name}`, 'success');
+  };
   const activeViewClasses =
     searchMode === 'universal'
       ? 'bg-emerald-600 text-white hover:bg-emerald-700'
@@ -213,6 +227,8 @@ export const ResultsSection = ({
           getWatchlistEntry={getEntryForBook}
           onWatchlistSaved={handleSaved}
           onWatchlistRemoved={handleRemoved}
+          isWatchingAuthor={isWatchingAuthor}
+          onAuthorWatchAdded={handleAuthorAdded}
         />
       ) : (
         <div
@@ -242,6 +258,8 @@ export const ResultsSection = ({
                 getWatchlistEntry={getEntryForBook}
                 onWatchlistSaved={handleSaved}
                 onWatchlistRemoved={handleRemoved}
+                isWatchingAuthor={isWatchingAuthor}
+                onAuthorWatchAdded={handleAuthorAdded}
               />
             ) : (
               <CompactView
@@ -258,6 +276,8 @@ export const ResultsSection = ({
                 getWatchlistEntry={getEntryForBook}
                 onWatchlistSaved={handleSaved}
                 onWatchlistRemoved={handleRemoved}
+                isWatchingAuthor={isWatchingAuthor}
+                onAuthorWatchAdded={handleAuthorAdded}
               />
             );
           })}

@@ -7,6 +7,7 @@ import { bookSupportsTargets } from '../../utils/bookTargetLoader';
 import { getFormatColor, getLanguageColor } from '../../utils/colorMaps';
 import { BookActionButton } from '../BookActionButton';
 import { BookTargetDropdown } from '../BookTargetDropdown';
+import { AuthorWatchBookButton } from '../AuthorWatchBookButton';
 import { WatchlistButton } from '../WatchlistButton';
 import { DisplayFieldIcon, DisplayFieldBadge } from '../shared';
 
@@ -22,6 +23,8 @@ interface ListViewProps {
   getWatchlistEntry?: (book: Book) => WatchlistEntry | null;
   onWatchlistSaved?: (entry: WatchlistEntry, created: boolean) => void;
   onWatchlistRemoved?: (entryId: number) => void;
+  isWatchingAuthor?: (book: Book) => boolean;
+  onAuthorWatchAdded?: (watch: import('../../types/authorWatch').AuthorWatch) => void;
 }
 
 const getKeyedDisplayFields = (fields: DisplayField[]) => {
@@ -96,6 +99,8 @@ export const ListView = ({
   getWatchlistEntry,
   onWatchlistSaved,
   onWatchlistRemoved,
+  isWatchingAuthor,
+  onAuthorWatchAdded,
 }: ListViewProps) => {
   const { searchMode } = useSearchMode();
   const [detailsLoadingId, setDetailsLoadingId] = useState<string | null>(null);
@@ -313,6 +318,14 @@ export const ListView = ({
                     onRemoved={onWatchlistRemoved}
                     onError={() => onShowToast?.('Failed to update watchlist', 'error')}
                   />
+                  {book.author && (
+                    <AuthorWatchBookButton
+                      authorName={book.author}
+                      isWatching={isWatchingAuthor ? isWatchingAuthor(book) : false}
+                      onAdded={onAuthorWatchAdded}
+                      onError={() => onShowToast?.('Failed to add author watch', 'error')}
+                    />
+                  )}
                   <button
                     type="button"
                     className="hover-action flex items-center justify-center rounded-full p-1.5 text-gray-600 transition-all duration-200 sm:p-2 dark:text-gray-200"
