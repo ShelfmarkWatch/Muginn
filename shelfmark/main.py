@@ -555,6 +555,18 @@ if user_db is not None:
     except _IMPORT_OPERATIONAL_ERRORS as e:
         logger.warning("Failed to register watchlist routes: %s", e)
 
+if user_db is not None:
+    try:
+        from shelfmark.new_releases.routes import register_new_releases_routes
+
+        register_new_releases_routes(
+            app,
+            user_db,
+            resolve_auth_mode=_resolve_auth_mode_for_routes,
+        )
+    except _IMPORT_OPERATIONAL_ERRORS as e:
+        logger.warning("Failed to register new releases routes: %s", e)
+
 
 # Enable CORS in development mode for local frontend development
 if _is_debug_enabled():
