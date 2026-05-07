@@ -33,6 +33,12 @@ import type {
   SettingsTab,
   UpdateResult,
 } from '../types/settings';
+import type {
+  AddAuthorWatchPayload,
+  AuthorWatch,
+  AuthorWatchListResponse,
+  UpdateAuthorWatchPayload,
+} from '../types/authorWatch';
 import { getApiBase, withBasePath } from '../utils/basePath';
 import type { MetadataBookData, SourceRecordData } from '../utils/bookTransformers';
 import {
@@ -76,6 +82,7 @@ const API = {
   watchlist: `${API_BASE}/watchlist`,
   newReleasesSummary: `${API_BASE}/new-releases/summary`,
   newReleases: `${API_BASE}/new-releases`,
+  authorWatch: `${API_BASE}/author-watch`,
 };
 
 // Custom error class for authentication failures
@@ -1148,4 +1155,50 @@ export const triggerNewReleaseScan = async (): Promise<{ ok: boolean; message: s
   return fetchJSON<{ ok: boolean; message: string }>(`${API.newReleases}/scan-now`, {
     method: 'POST',
   });
+};
+
+// ---------------------------------------------------------------------------
+// Author Watch API
+// ---------------------------------------------------------------------------
+
+export const listAuthorWatches = async (
+  enabledOnly?: boolean,
+): Promise<AuthorWatchListResponse> => {
+  const qs = enabledOnly !== undefined ? `?enabled_only=${enabledOnly ? '1' : '0'}` : '';
+  return fetchJSON<AuthorWatchListResponse>(`${API.authorWatch}${qs}`);
+};
+
+export const addAuthorWatch = async (payload: AddAuthorWatchPayload): Promise<AuthorWatch> => {
+  return fetchJSON<AuthorWatch>(API.authorWatch, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+};
+
+export const removeAuthorWatch = async (watchId: number): Promise<void> => {
+  await fetchJSON<unknown>(`${API.authorWatch}/${encodeURIComponent(String(watchId))}`, {
+    method: 'DELETE',
+  });
+};
+
+export const updateAuthorWatch = async (
+  watchId: number,
+  payload: UpdateAuthorWatchPayload,
+): Promise<AuthorWatch> => {
+  return fetchJSON<AuthorWatch>(
+    `${API.authorWatch}/${encodeURIComponent(String(watchId))}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+  );
+};
+
+export const triggerAuthorWatchScan = async (
+  watchId: number,
+): Promise<{ ok: boolean; watch_id: number }> => {
+  return fetchJSON<{ ok: boolean; watch_id: number }>(
+    `${API.authorWatch}/${encodeURIComponent(String(watchId))}/scan-now`,
+    { method: 'POST' },
+  );
 };
