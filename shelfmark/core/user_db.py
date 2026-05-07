@@ -142,6 +142,95 @@ ON watchlist_entries (user_id, status, added_at DESC);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_watchlist_entries_user_provider
 ON watchlist_entries (user_id, provider, provider_id)
 WHERE provider IS NOT NULL AND provider_id IS NOT NULL AND status != 'removed';
+
+-- ---------------------------------------------------------------------------
+-- New Releases
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS tracked_authors (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- Calibre author name as read from CWA DB (source of truth for the key).
+    name                    TEXT NOT NULL UNIQUE,
+    -- Resolved provider IDs — populated on first successful scan.
+    hardcover_author_id     INTEGER,
+    openlibrary_author_key  TEXT,
+    -- 'active' | 'ignored'  — ignored authors are skipped by the scanner.
+    follow_state            TEXT NOT NULL DEFAULT 'active',
+    -- How many books this author has in the CWA library (refreshed each scan).
+    owned_book_count        INTEGER NOT NULL DEFAULT 0,
+    last_scanned_at         TIMESTAMP,
+    next_scan_due_at        TIMESTAMP,
+    added_at                TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_tracked_authors_follow_state
+ON tracked_authors (follow_state, next_scan_due_at);
+
+CREATE TABLE IF NOT EXISTS release_candidates (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    tracked_author_id   INTEGER NOT NULL REFERENCES tracked_authors(id) ON DELETE CASCADE,
+    -- Provider that surfaced this candidate.
+    provider            TEXT NOT NULL,
+    provider_id         TEXT NOT NULL,
+    title               TEXT NOT NULL,
+    author              TEXT,
+    -- ISO-8601 date string; may be partial ("2025", "2025-03").
+    release_date        TEXT,
+    isbn_13             TEXT,
+    asin                TEXT,
+    cover_url           TEXT,
+    series_name         TEXT,
+    series_position     REAL,
+    -- 'new' | 'seen' | 'requested' | 'downloaded' | 'dismissed' | 'owned'
+    status              TEXT NOT NULL DEFAULT 'new',
+    -- Composite confidence score (0–100) from scoring.py.
+    confidence_score    INTEGER NOT NULL DEFAULT 0,
+    -- 'high' | 'possible' | 'low'
+    confidence_band     TEXT NOT NULL DEFAULT 'low',
+    -- JSON array of score-reason strings for debugging / UI display.
+    reason_json         TEXT NOT NULL DEFAULT '[]',
+    -- Full provider metadata blob for rendering cards without re-fetching.
+    book_data           TEXT NOT NULL DEFAULT '{}',
+    first_seen_at       TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    last_seen_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at          TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (tracked_author_id, provider, provider_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_release_candidates_status
+ON release_candidates (status, confidence_score DESC, release_date);
+
+CREATE INDEX IF NOT EXISTS idx_release_candidates_last_seen_at
+ON release_candidates (last_seen_at DESC);
+
+CREATE TABLE IF NOT EXISTS release_matches (
+    id                      INTEGER PRIMARY KEY AUTOINCREMENT,
+    release_candidate_id    INTEGER NOT NULL REFERENCES release_candidates(id) ON DELETE CASCADE,
+    -- CWA / Calibre book ID that this candidate was compared against.
+    calibre_book_id         INTEGER,
+    calibre_title           TEXT,
+    calibre_author          TEXT,
+    -- 'exact_isbn' | 'exact_asin' | 'title_author' | 'fuzzy_title' | 'series'
+    match_type              TEXT NOT NULL,
+    -- 0–100 normalised similarity score.
+    match_score             INTEGER NOT NULL DEFAULT 0,
+    created_at              TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_release_matches_candidate
+ON release_matches (release_candidate_id);
+
+CREATE TABLE IF NOT EXISTS release_scan_runs (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    started_at      TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    finished_at     TIMESTAMP,
+    -- 'running' | 'completed' | 'failed' | 'partial'
+    status          TEXT NOT NULL DEFAULT 'running',
+    authors_scanned INTEGER NOT NULL DEFAULT 0,
+    candidates_new  INTEGER NOT NULL DEFAULT 0,
+    candidates_updated INTEGER NOT NULL DEFAULT 0,
+    error_message   TEXT
+);
 """
 
 
@@ -233,6 +322,7 @@ class UserDB:
                 self._migrate_download_history_queued_at(conn)
                 self._migrate_download_history_retry_payload(conn)
                 self._migrate_watchlist_entries(conn)
+                self._migrate_new_releases(conn)
                 conn.commit()
                 # WAL mode must be changed outside an open transaction.
                 conn.execute("PRAGMA journal_mode=WAL")
@@ -306,6 +396,16 @@ class UserDB:
         The table and indexes are created by _CREATE_TABLES_SQL via CREATE TABLE IF NOT EXISTS,
         so this method is a no-op on fresh installs.  It exists so that future column additions
         can be appended here following the same pattern as the other _migrate_* methods.
+        """
+
+    def _migrate_new_releases(self, conn: sqlite3.Connection) -> None:
+        """Ensure New Releases tables exist for existing installs.
+
+        All four tables (tracked_authors, release_candidates, release_matches,
+        release_scan_runs) are created by _CREATE_TABLES_SQL via CREATE TABLE IF NOT
+        EXISTS, so this is a no-op on fresh installs.  Future column additions should
+        be appended here following the ALTER TABLE pattern used by the other _migrate_*
+        methods above.
         """
 
     def create_user(
