@@ -38,6 +38,12 @@ interface ResultsSectionProps {
   totalFound?: number;
   onShowToast?: (message: string, type: 'success' | 'error' | 'info') => void;
   resultsSourceUrl?: string;
+  /**
+   * Optional external handler called when a watch is added via AuthorWatchBookButton.
+   * When provided (e.g. from App.tsx), the lifted useAuthorWatch instance in the
+   * parent is updated so the header badge increments immediately.
+   */
+  onAuthorWatchAdded?: (watch: AuthorWatch) => void;
 }
 
 export const ResultsSection = ({
@@ -58,6 +64,7 @@ export const ResultsSection = ({
   totalFound,
   onShowToast,
   resultsSourceUrl,
+  onAuthorWatchAdded: externalOnAuthorWatchAdded,
 }: ResultsSectionProps) => {
   const { searchMode } = useSearchMode();
   const { getEntryForBook, handleSaved, handleRemoved } = useWatchlist();
@@ -70,7 +77,10 @@ export const ResultsSection = ({
     return watchedAuthorNames.has(book.author.trim().toLowerCase());
   };
   const handleAuthorAdded = (watch: AuthorWatch) => {
+    // Update the local hook instance (keeps isWatchingAuthor state fresh)
     handleAuthorWatchAdded(watch);
+    // Also notify the parent's hook instance (e.g. App.tsx) so the header badge syncs
+    externalOnAuthorWatchAdded?.(watch);
     onShowToast?.(`Now watching ${watch.author_name}`, 'success');
   };
   const activeViewClasses =

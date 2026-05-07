@@ -38,6 +38,7 @@ import { useRealtimeStatus } from './hooks/useRealtimeStatus';
 import { useRequestPolicy } from './hooks/useRequestPolicy';
 import { useRequests } from './hooks/useRequests';
 import { useSearch } from './hooks/useSearch';
+import { useAuthorWatch } from './hooks/useAuthorWatch';
 import { useNewReleases } from './hooks/useNewReleases';
 import { primeSettingsCache } from './hooks/useSettings';
 import { useToast } from './hooks/useToast';
@@ -63,7 +64,6 @@ import {
   updateSelfUser,
   setBookTargetState,
   getWatchlistSummary,
-  listAuthorWatches,
   type DownloadReleasePayload,
 } from './services/api';
 import type {
@@ -269,7 +269,11 @@ function App() {
   const navigate = useNavigate();
   const [watchlistCount, setWatchlistCount] = useState(0);
   const [newReleasesCount, setNewReleasesCount] = useState(0);
-  const [authorWatchCount, setAuthorWatchCount] = useState(0);
+  // Author Watch — lifted here so the header badge and ResultsSection share state
+  const {
+    count: authorWatchCount,
+    handleAdded: handleAuthorWatchAdded,
+  } = useAuthorWatch();
   const { enabled: newReleasesEnabled, unreadCount: newReleasesUnread } = useNewReleases();
   // Seed the new releases badge once the hook's async fetch completes
   useEffect(() => {
@@ -282,15 +286,6 @@ function App() {
   useMountEffect(() => {
     void getWatchlistSummary()
       .then(({ count }) => setWatchlistCount(count))
-      .catch(() => { /* badge stays 0 on error — non-critical */ });
-  });
-
-  // Seed the author watch badge count on mount
-  useMountEffect(() => {
-    void listAuthorWatches()
-      .then(({ watches }) =>
-        setAuthorWatchCount(watches.filter((w) => w.enabled === 1).length),
-      )
       .catch(() => { /* badge stays 0 on error — non-critical */ });
   });
 
@@ -2530,7 +2525,6 @@ function App() {
           {location.pathname === '/author-watch' ? (
             <AuthorWatchPage
               onShowToast={showToast}
-              onCountChange={setAuthorWatchCount}
             />
           ) : null}
           {location.pathname !== '/watchlist' && location.pathname !== '/new-releases' && location.pathname !== '/author-watch' && <SearchSection
@@ -2606,6 +2600,7 @@ function App() {
             totalFound={totalFound}
             onShowToast={showToast}
             resultsSourceUrl={resultsSourceUrl}
+            onAuthorWatchAdded={handleAuthorWatchAdded}
           />}
 
           {selectedBook && (
