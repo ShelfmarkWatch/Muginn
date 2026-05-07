@@ -1,5 +1,6 @@
 import { useState, useRef, useMemo, forwardRef, useImperativeHandle } from 'react';
 
+import { AuthorWatchButton } from './AuthorWatchButton';
 import { NewReleasesButton } from './NewReleasesButton';
 
 import { useDismiss } from '../hooks/useDismiss';
@@ -42,6 +43,8 @@ interface HeaderProps {
   onNewReleasesClick?: () => void;
   newReleasesEnabled?: boolean;
   newReleasesCount?: number;
+  onAuthorWatchClick?: () => void;
+  authorWatchCount?: number;
   onSettingsClick?: () => void;
   isAdmin?: boolean;
   canAccessSettings?: boolean;
@@ -107,6 +110,8 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
       onNewReleasesClick,
       newReleasesEnabled = false,
       newReleasesCount = 0,
+      onAuthorWatchClick,
+      authorWatchCount = 0,
       onSettingsClick,
       isAdmin = false,
       canAccessSettings,
@@ -415,6 +420,14 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
             enabled={newReleasesEnabled}
             unreadCount={newReleasesCount}
             onClick={onNewReleasesClick}
+          />
+        )}
+
+        {/* Author Watch Button */}
+        {onAuthorWatchClick && (
+          <AuthorWatchButton
+            count={authorWatchCount}
+            onClick={onAuthorWatchClick}
           />
         )}
 
