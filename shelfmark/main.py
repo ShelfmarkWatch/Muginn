@@ -3043,6 +3043,7 @@ def api_settings_get_all() -> Response | tuple[Response, int]:
     try:
         import_module("shelfmark.config.notifications_settings")
         import_module("shelfmark.config.new_releases_settings")
+        import_module("shelfmark.config.author_watch_settings")
         import_module("shelfmark.config.security")
 
         # Ensure settings are registered by importing settings modules
@@ -3073,6 +3074,7 @@ def api_settings_get_tab(tab_name: str) -> Response | tuple[Response, int]:
     try:
         import_module("shelfmark.config.notifications_settings")
         import_module("shelfmark.config.new_releases_settings")
+        import_module("shelfmark.config.author_watch_settings")
         import_module("shelfmark.config.security")
 
         # Ensure settings are registered
@@ -3111,6 +3113,7 @@ def api_settings_update_tab(tab_name: str) -> Response | tuple[Response, int]:
     try:
         import_module("shelfmark.config.notifications_settings")
         import_module("shelfmark.config.new_releases_settings")
+        import_module("shelfmark.config.author_watch_settings")
         import_module("shelfmark.config.security")
 
         # Ensure settings are registered
@@ -3162,6 +3165,7 @@ def api_settings_execute_action(tab_name: str, action_key: str) -> Response | tu
     try:
         import_module("shelfmark.config.notifications_settings")
         import_module("shelfmark.config.new_releases_settings")
+        import_module("shelfmark.config.author_watch_settings")
         import_module("shelfmark.config.security")
 
         # Ensure settings are registered
