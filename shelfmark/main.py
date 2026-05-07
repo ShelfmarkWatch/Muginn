@@ -199,6 +199,10 @@ except (sqlite3.OperationalError, OSError) as e:
 # Start download coordinator
 backend.start()
 
+# Start new-releases scanner daemon
+from shelfmark.new_releases import scanner as _release_scanner  # noqa: E402
+_release_scanner.start(_user_db_path)
+
 # Rate limiting for login attempts
 # Map usernames to their failed-attempt counters and lockout timestamps.
 failed_login_attempts: dict[str, dict[str, Any]] = {}
