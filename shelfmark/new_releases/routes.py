@@ -7,8 +7,9 @@ Registers the following endpoints:
     POST /api/new-releases/<id>/seen           — mark candidate as seen
     POST /api/new-releases/<id>/dismiss        — dismiss candidate
     POST /api/new-releases/<id>/mark-owned     — mark candidate as owned
-    POST /api/new-releases/<id>/ignore-author  — ignore author + dismiss their candidates
-    POST /api/new-releases/scan-now            — admin: trigger an immediate scan
+    POST  /api/new-releases/<id>/ignore-author  — ignore author + dismiss their candidates
+    PATCH /api/new-releases/<id>/status         — set candidate to any valid status (undo dismiss)
+    POST  /api/new-releases/scan-now            — admin: trigger an immediate scan
 
 Auth behaviour mirrors watchlist/routes.py:
   - ``auth_mode == "none"`` → anonymous / no-auth mode (user_id is None).
@@ -244,6 +245,47 @@ def register_new_releases_routes(
             return _error("Not found", 404)
 
         return jsonify({"ok": True, "id": candidate_id, "status": CandidateStatus.DISMISSED})
+
+    # ------------------------------------------------------------------
+    # PATCH /api/new-releases/<id>/status
+    # ------------------------------------------------------------------
+    @app.route("/api/new-releases/<int:candidate_id>/status", methods=["PATCH"])
+    def api_new_releases_update_status(candidate_id: int) -> ResponseReturnValue:
+        """Transition a candidate to an arbitrary status.
+
+        Request body (JSON):
+          ``status`` — one of ``new``, ``seen``, ``dismissed``, ``owned``
+
+        Used by the frontend to undo a dismiss (``new``) or for any other
+        programmatic status transition not covered by the named action routes.
+        """
+        _user_id, err = _resolve_user_id(resolve_auth_mode)
+        if err is not None:
+            return err
+
+        body = request.get_json(silent=True) or {}
+        raw_status = body.get("status")
+        if not raw_status:
+            return _error("'status' field is required", 400)
+
+        candidate = releases_db.get_release_candidate(db_path, candidate_id)
+        if candidate is None:
+            return _error("Not found", 404)
+
+        try:
+            updated = releases_db.update_candidate_status(
+                db_path, candidate_id, raw_status
+            )
+        except ValueError as exc:
+            return _error(str(exc), 400)
+
+        if not updated:
+            return _error("Not found", 404)
+
+        from shelfmark.new_releases.models import normalize_candidate_status
+
+        normalised = normalize_candidate_status(raw_status)
+        return jsonify({"ok": True, "id": candidate_id, "status": normalised})
 
     # ------------------------------------------------------------------
     # POST /api/new-releases/<id>/mark-owned

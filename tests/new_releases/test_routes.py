@@ -467,3 +467,102 @@ class TestScanNow:
             resp = client.post("/api/new-releases/scan-now")
         assert resp.status_code == 200
         mock_trigger.assert_called_once()
+
+
+# ---------------------------------------------------------------------------
+# PATCH /api/new-releases/<id>/status
+# ---------------------------------------------------------------------------
+
+
+class TestUpdateStatus:
+    def test_can_set_status_to_new(self, main_module, client):
+        """Undo a dismiss by setting status back to 'new'."""
+        from shelfmark.new_releases import db as releases_db
+
+        user = _create_user(main_module)
+        _set_session(client, user_id=user["username"], db_user_id=user["id"])
+        c = _seed_candidate(main_module)
+        db_path = main_module.user_db._db_path
+
+        # First dismiss it
+        releases_db.update_candidate_status(db_path, c["id"], CandidateStatus.DISMISSED)
+
+        with _auth_mode_patch(main_module):
+            resp = client.patch(
+                f"/api/new-releases/{c['id']}/status",
+                json={"status": "new"},
+            )
+        assert resp.status_code == 200
+        assert resp.json["ok"] is True
+        assert resp.json["status"] == CandidateStatus.NEW
+
+        updated = releases_db.get_release_candidate(db_path, c["id"])
+        assert updated["status"] == CandidateStatus.NEW
+
+    def test_can_set_status_to_dismissed(self, main_module, client):
+        from shelfmark.new_releases import db as releases_db
+
+        user = _create_user(main_module)
+        _set_session(client, user_id=user["username"], db_user_id=user["id"])
+        c = _seed_candidate(main_module)
+        db_path = main_module.user_db._db_path
+
+        with _auth_mode_patch(main_module):
+            resp = client.patch(
+                f"/api/new-releases/{c['id']}/status",
+                json={"status": "dismissed"},
+            )
+        assert resp.status_code == 200
+        assert resp.json["status"] == CandidateStatus.DISMISSED
+
+        updated = releases_db.get_release_candidate(db_path, c["id"])
+        assert updated["status"] == CandidateStatus.DISMISSED
+
+    def test_returns_400_for_missing_status_field(self, main_module, client):
+        user = _create_user(main_module)
+        _set_session(client, user_id=user["username"], db_user_id=user["id"])
+        c = _seed_candidate(main_module)
+        with _auth_mode_patch(main_module):
+            resp = client.patch(f"/api/new-releases/{c['id']}/status", json={})
+        assert resp.status_code == 400
+
+    def test_returns_400_for_invalid_status_value(self, main_module, client):
+        user = _create_user(main_module)
+        _set_session(client, user_id=user["username"], db_user_id=user["id"])
+        c = _seed_candidate(main_module)
+        with _auth_mode_patch(main_module):
+            resp = client.patch(
+                f"/api/new-releases/{c['id']}/status",
+                json={"status": "notastatus"},
+            )
+        assert resp.status_code == 400
+
+    def test_returns_404_for_unknown_id(self, main_module, client):
+        user = _create_user(main_module)
+        _set_session(client, user_id=user["username"], db_user_id=user["id"])
+        with _auth_mode_patch(main_module):
+            resp = client.patch(
+                "/api/new-releases/999999/status",
+                json={"status": "new"},
+            )
+        assert resp.status_code == 404
+
+    def test_requires_auth_in_builtin_mode(self, main_module, client):
+        _clear_session(client)
+        with _auth_mode_patch(main_module, "builtin"):
+            resp = client.patch(
+                "/api/new-releases/1/status",
+                json={"status": "new"},
+            )
+        assert resp.status_code == 401
+
+    def test_no_auth_mode_allowed_without_session(self, main_module, client):
+        user = _create_user(main_module)
+        c = _seed_candidate(main_module)
+        _clear_session(client)
+        with _auth_mode_patch(main_module, "none"):
+            resp = client.patch(
+                f"/api/new-releases/{c['id']}/status",
+                json={"status": "seen"},
+            )
+        assert resp.status_code == 200

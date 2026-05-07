@@ -1151,6 +1151,19 @@ export const ignoreNewReleaseAuthor = async (id: number): Promise<IgnoreAuthorRe
   );
 };
 
+export const updateNewReleaseStatus = async (
+  id: number,
+  status: string,
+): Promise<CandidateActionResponse> => {
+  return fetchJSON<CandidateActionResponse>(
+    `${API.newReleases}/${encodeURIComponent(String(id))}/status`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    },
+  );
+};
+
 export const triggerNewReleaseScan = async (): Promise<{ ok: boolean; message: string }> => {
   return fetchJSON<{ ok: boolean; message: string }>(`${API.newReleases}/scan-now`, {
     method: 'POST',
