@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listWatchlistEntries } from '../services/api';
 import type { Book } from '../types';
 import type { WatchlistEntry } from '../types/watchlist';
+import { buildWatchlistIndex, getWatchlistEntryForBook } from '../utils/watchlistHelpers';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -35,21 +36,6 @@ export interface UseWatchlistReturn {
   /** True while the initial fetch is in flight. */
   isLoading: boolean;
 }
-
-// ---------------------------------------------------------------------------
-// Key helpers
-// ---------------------------------------------------------------------------
-
-/** Primary key: provider + provider_id (universal mode). */
-const providerKey = (provider: string, providerId: string) =>
-  `${provider}::${providerId}`;
-
-/**
- * Fallback key: normalised title + author (direct mode).
- * Not guaranteed unique but good enough as a best-effort match.
- */
-const titleKey = (title: string, author: string) =>
-  `${title.trim().toLowerCase()}::${author.trim().toLowerCase()}`;
 
 // ---------------------------------------------------------------------------
 // Hook
@@ -81,39 +67,16 @@ export function useWatchlist(): UseWatchlistReturn {
   // ---------------------------------------------------------------------------
   // Secondary index: provider key → entry   (rebuilt whenever map changes)
   // ---------------------------------------------------------------------------
-  const byProviderKey = useMemo(() => {
-    const index = new Map<string, WatchlistEntry>();
-    for (const entry of entriesById.values()) {
-      if (entry.provider && entry.provider_id) {
-        index.set(providerKey(entry.provider, entry.provider_id), entry);
-      }
-      // Also index by title+author for direct-mode books
-      const bookTitle = entry.book_data?.title ?? '';
-      const bookAuthor = entry.book_data?.author ?? '';
-      if (bookTitle) {
-        index.set(titleKey(bookTitle, bookAuthor), entry);
-      }
-    }
-    return index;
-  }, [entriesById]);
+  const byProviderKey = useMemo(
+    () => buildWatchlistIndex(entriesById.values()),
+    [entriesById],
+  );
 
   // ---------------------------------------------------------------------------
   // Lookup
   // ---------------------------------------------------------------------------
   const getEntryForBook = useCallback(
-    (book: Book): WatchlistEntry | null => {
-      // Prefer provider match (exact)
-      if (book.provider && book.provider_id) {
-        const entry = byProviderKey.get(providerKey(book.provider, book.provider_id));
-        if (entry && entry.status !== 'removed') return entry;
-      }
-      // Fallback: title+author
-      if (book.title) {
-        const entry = byProviderKey.get(titleKey(book.title, book.author ?? ''));
-        if (entry && entry.status !== 'removed') return entry;
-      }
-      return null;
-    },
+    (book: Book): WatchlistEntry | null => getWatchlistEntryForBook(book, byProviderKey),
     [byProviderKey],
   );
 
