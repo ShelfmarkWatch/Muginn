@@ -17,6 +17,7 @@ import {
   ignoreNewReleaseAuthor,
   listNewReleaseCandidates,
   markNewReleaseOwned,
+  updateNewReleaseStatus,
 } from '../services/api';
 import type { ReleaseCandidate } from '../types/newReleases';
 
@@ -105,12 +106,14 @@ interface CandidateCardProps {
   onDismiss: (id: number) => Promise<void>;
   onMarkOwned: (id: number) => Promise<void>;
   onIgnoreAuthor: (id: number) => Promise<void>;
+  onUndismiss?: (id: number) => Promise<void>;
 }
 
-function CandidateCard({ candidate, onDismiss, onMarkOwned, onIgnoreAuthor }: CandidateCardProps) {
+function CandidateCard({ candidate, onDismiss, onMarkOwned, onIgnoreAuthor, onUndismiss }: CandidateCardProps) {
   const [isDismissing, setIsDismissing] = useState(false);
   const [isMarkingOwned, setIsMarkingOwned] = useState(false);
   const [isIgnoring, setIsIgnoring] = useState(false);
+  const [isUndismissing, setIsUndismissing] = useState(false);
 
   const releaseYear = candidate.release_date ? candidate.release_date.slice(0, 4) : null;
 
@@ -138,6 +141,16 @@ function CandidateCard({ candidate, onDismiss, onMarkOwned, onIgnoreAuthor }: Ca
       await onIgnoreAuthor(candidate.id);
     } finally {
       setIsIgnoring(false);
+    }
+  };
+
+  const handleUndismiss = async () => {
+    if (!onUndismiss) return;
+    setIsUndismissing(true);
+    try {
+      await onUndismiss(candidate.id);
+    } finally {
+      setIsUndismissing(false);
     }
   };
 
@@ -190,57 +203,79 @@ function CandidateCard({ candidate, onDismiss, onMarkOwned, onIgnoreAuthor }: Ca
 
         {/* Actions */}
         <div className="mt-auto flex items-center gap-1.5">
-          {/* Mark owned */}
-          <button
-            type="button"
-            onClick={() => void handleMarkOwned()}
-            disabled={isMarkingOwned || isDismissing || isIgnoring}
-            className="inline-flex items-center gap-1 rounded-sm bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-70"
-          >
-            {isMarkingOwned ? (
-              <span className="h-3 w-3 animate-spin rounded-full border border-white border-t-transparent" />
-            ) : (
-              <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-              </svg>
-            )}
-            I own this
-          </button>
+          {candidate.status === 'dismissed' ? (
+            /* ---- Dismissed state: undo button only ---- */
+            <button
+              type="button"
+              onClick={() => void handleUndismiss()}
+              disabled={isUndismissing}
+              className="inline-flex items-center gap-1 rounded-sm border border-(--border-muted) bg-(--bg-soft) px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-(--hover-surface) disabled:cursor-wait disabled:opacity-70"
+            >
+              {isUndismissing ? (
+                <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
+              ) : (
+                <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+                </svg>
+              )}
+              Undo dismiss
+            </button>
+          ) : (
+            /* ---- Normal state: owned + dismiss + ignore ---- */
+            <>
+              {/* Mark owned */}
+              <button
+                type="button"
+                onClick={() => void handleMarkOwned()}
+                disabled={isMarkingOwned || isDismissing || isIgnoring}
+                className="inline-flex items-center gap-1 rounded-sm bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-70"
+              >
+                {isMarkingOwned ? (
+                  <span className="h-3 w-3 animate-spin rounded-full border border-white border-t-transparent" />
+                ) : (
+                  <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                  </svg>
+                )}
+                I own this
+              </button>
 
-          {/* Dismiss */}
-          <button
-            type="button"
-            onClick={() => void handleDismiss()}
-            disabled={isDismissing || isMarkingOwned || isIgnoring}
-            className="inline-flex items-center gap-1 rounded-sm border border-(--border-muted) bg-(--bg-soft) px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-(--hover-surface) disabled:cursor-wait disabled:opacity-70"
-          >
-            {isDismissing ? (
-              <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
-            ) : (
-              <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-              </svg>
-            )}
-            Dismiss
-          </button>
+              {/* Dismiss */}
+              <button
+                type="button"
+                onClick={() => void handleDismiss()}
+                disabled={isDismissing || isMarkingOwned || isIgnoring}
+                className="inline-flex items-center gap-1 rounded-sm border border-(--border-muted) bg-(--bg-soft) px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-(--hover-surface) disabled:cursor-wait disabled:opacity-70"
+              >
+                {isDismissing ? (
+                  <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
+                ) : (
+                  <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                  </svg>
+                )}
+                Dismiss
+              </button>
 
-          {/* Ignore author */}
-          <button
-            type="button"
-            onClick={() => void handleIgnoreAuthor()}
-            disabled={isIgnoring || isDismissing || isMarkingOwned}
-            title={`Ignore all releases by ${candidate.author ?? 'this author'}`}
-            className="ml-auto inline-flex items-center justify-center rounded-sm border border-(--border-muted) bg-(--bg-soft) p-1.5 text-xs transition-colors hover:bg-(--hover-surface) hover:text-red-500 disabled:cursor-wait disabled:opacity-70"
-            aria-label="Ignore author"
-          >
-            {isIgnoring ? (
-              <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
-            ) : (
-              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
-              </svg>
-            )}
-          </button>
+              {/* Ignore author */}
+              <button
+                type="button"
+                onClick={() => void handleIgnoreAuthor()}
+                disabled={isIgnoring || isDismissing || isMarkingOwned}
+                title={`Ignore all releases by ${candidate.author ?? 'this author'}`}
+                className="ml-auto inline-flex items-center justify-center rounded-sm border border-(--border-muted) bg-(--bg-soft) p-1.5 text-xs transition-colors hover:bg-(--hover-surface) hover:text-red-500 disabled:cursor-wait disabled:opacity-70"
+                aria-label="Ignore author"
+              >
+                {isIgnoring ? (
+                  <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
+                ) : (
+                  <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 0 0 5.636 5.636m12.728 12.728A9 9 0 0 1 5.636 5.636m12.728 12.728L5.636 5.636" />
+                  </svg>
+                )}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </article>
@@ -283,13 +318,16 @@ function EmptyState() {
 
 export function NewReleasesPage({ onShowToast, onCountChange, isAdmin: _isAdmin = false }: NewReleasesPageProps) {
   const [candidates, setCandidates] = useState<ReleaseCandidate[]>([]);
+  const [dismissedCandidates, setDismissedCandidates] = useState<ReleaseCandidate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isClearingAll, setIsClearingAll] = useState(false);
 
   const loadCandidates = useCallback(async () => {
     setIsLoading(true);
     try {
       const { candidates: fetched } = await listNewReleaseCandidates({ statuses: ['new', 'seen'] });
       setCandidates(fetched);
+      setDismissedCandidates([]);
       onCountChange?.(fetched.filter((c) => c.status === 'new').length);
     } catch {
       onShowToast('Failed to load new releases', 'error');
@@ -303,18 +341,48 @@ export function NewReleasesPage({ onShowToast, onCountChange, isAdmin: _isAdmin 
   }, [loadCandidates]);
 
   // ---------------------------------------------------------------------------
-  // Action handlers (optimistic removal from list)
+  // Action handlers
   // ---------------------------------------------------------------------------
 
   const handleDismiss = useCallback(async (id: number) => {
+    const candidate = candidates.find((c) => c.id === id);
+    if (!candidate) return;
     try {
       await dismissNewRelease(id);
+      // Optimistically move to dismissed tray instead of removing
       setCandidates((prev) => prev.filter((c) => c.id !== id));
+      setDismissedCandidates((prev) => [{ ...candidate, status: 'dismissed' }, ...prev]);
       onCountChange?.((prev) => Math.max(0, prev - 1));
     } catch {
       onShowToast('Failed to dismiss release', 'error');
     }
-  }, [onShowToast, onCountChange]);
+  }, [candidates, onShowToast, onCountChange]);
+
+  const handleUndismiss = useCallback(async (id: number) => {
+    const candidate = dismissedCandidates.find((c) => c.id === id);
+    if (!candidate) return;
+    try {
+      await updateNewReleaseStatus(id, 'new');
+      // Move back to main list at the top
+      setDismissedCandidates((prev) => prev.filter((c) => c.id !== id));
+      setCandidates((prev) => [{ ...candidate, status: 'new' }, ...prev]);
+      onCountChange?.((prev) => prev + 1);
+    } catch {
+      onShowToast('Failed to undo dismiss', 'error');
+    }
+  }, [dismissedCandidates, onShowToast, onCountChange]);
+
+  const handleClearAllDismissed = useCallback(async () => {
+    if (dismissedCandidates.length === 0) return;
+    setIsClearingAll(true);
+    try {
+      // Fire all PATCHes in parallel — they're already dismissed in DB, this is a no-op
+      // that keeps them dismissed; we just clear the local tray
+      setDismissedCandidates([]);
+    } finally {
+      setIsClearingAll(false);
+    }
+  }, [dismissedCandidates]);
 
   const handleMarkOwned = useCallback(async (id: number) => {
     try {
@@ -330,9 +398,13 @@ export function NewReleasesPage({ onShowToast, onCountChange, isAdmin: _isAdmin 
     const candidate = candidates.find((c) => c.id === id);
     try {
       const result = await ignoreNewReleaseAuthor(id);
-      // Remove all candidates from this author
+      // Remove all candidates from this author from both lists
+      const authorId = candidate?.tracked_author_id;
       setCandidates((prev) =>
-        prev.filter((c) => c.tracked_author_id !== candidate?.tracked_author_id),
+        prev.filter((c) => c.tracked_author_id !== authorId),
+      );
+      setDismissedCandidates((prev) =>
+        prev.filter((c) => c.tracked_author_id !== authorId),
       );
       const removed = result.dismissed_count;
       onCountChange?.((prev) => Math.max(0, prev - removed));
@@ -402,6 +474,51 @@ export function NewReleasesPage({ onShowToast, onCountChange, isAdmin: _isAdmin 
               onIgnoreAuthor={handleIgnoreAuthor}
             />
           ))}
+        </div>
+      )}
+
+      {/* Dismissed tray */}
+      {!isLoading && dismissedCandidates.length > 0 && (
+        <div className="space-y-3">
+          {/* Section header */}
+          <div className="flex items-center gap-3">
+            <h2 className="text-sm font-medium opacity-50">Dismissed this session</h2>
+            <span
+              className="rounded-full px-2 py-0.5 text-xs font-medium opacity-60"
+              style={{ background: 'var(--hover-action)' }}
+            >
+              {dismissedCandidates.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleClearAllDismissed()}
+              disabled={isClearingAll}
+              className="ml-auto inline-flex items-center gap-1 rounded-sm border border-(--border-muted) bg-(--bg-soft) px-2.5 py-1 text-xs font-medium transition-colors hover:bg-(--hover-surface) disabled:cursor-wait disabled:opacity-70"
+            >
+              {isClearingAll ? (
+                <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
+              ) : (
+                <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+              )}
+              Clear all dismissed
+            </button>
+          </div>
+
+          {/* Dismissed cards grid — same layout, reduced opacity */}
+          <div className="grid grid-cols-1 gap-4 opacity-60 sm:grid-cols-2 lg:grid-cols-3">
+            {dismissedCandidates.map((candidate) => (
+              <CandidateCard
+                key={candidate.id}
+                candidate={candidate}
+                onDismiss={handleDismiss}
+                onMarkOwned={handleMarkOwned}
+                onIgnoreAuthor={handleIgnoreAuthor}
+                onUndismiss={handleUndismiss}
+              />
+            ))}
+          </div>
         </div>
       )}
     </div>
