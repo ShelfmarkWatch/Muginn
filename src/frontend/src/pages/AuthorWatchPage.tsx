@@ -15,7 +15,7 @@
  * State is managed by useAuthorWatch; this page owns its own loading/add state.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import {
   addAuthorWatch,
@@ -369,12 +369,10 @@ export function AuthorWatchPage({ onShowToast, onCountChange }: AuthorWatchPageP
   const { watches, count, isLoading, handleAdded, handleRemoved, handleUpdated } =
     useAuthorWatch();
 
-  // Propagate count to App.tsx header badge whenever it changes
-  const prevCountRef = useState<number | null>(null);
-  if (prevCountRef[0] !== count) {
-    prevCountRef[1](count);
+  // Propagate enabled-watch count to App.tsx header badge whenever it changes
+  useEffect(() => {
     onCountChange?.(count);
-  }
+  }, [count, onCountChange]);
 
   // ---------------------------------------------------------------------------
   // Add

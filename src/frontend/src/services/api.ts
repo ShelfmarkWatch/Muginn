@@ -1188,7 +1188,7 @@ export const updateAuthorWatch = async (
   return fetchJSON<AuthorWatch>(
     `${API.authorWatch}/${encodeURIComponent(String(watchId))}`,
     {
-      method: 'PUT',
+      method: 'PATCH',
       body: JSON.stringify(payload),
     },
   );
