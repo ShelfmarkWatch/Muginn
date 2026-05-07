@@ -203,6 +203,13 @@ backend.start()
 from shelfmark.new_releases import scanner as _release_scanner  # noqa: E402
 _release_scanner.start(_user_db_path)
 
+# Start author watch scanner daemon
+try:
+    from shelfmark.author_watch import scanner as _author_watch_scanner  # noqa: E402
+    _author_watch_scanner.start(_user_db_path)
+except Exception as _e:
+    logger.warning("Failed to start author watch scanner: %s", _e)
+
 # Rate limiting for login attempts
 # Map usernames to their failed-attempt counters and lockout timestamps.
 failed_login_attempts: dict[str, dict[str, Any]] = {}
@@ -566,6 +573,18 @@ if user_db is not None:
         )
     except _IMPORT_OPERATIONAL_ERRORS as e:
         logger.warning("Failed to register new releases routes: %s", e)
+
+if user_db is not None:
+    try:
+        from shelfmark.author_watch.routes import register_author_watch_routes
+
+        register_author_watch_routes(
+            app,
+            user_db,
+            resolve_auth_mode=_resolve_auth_mode_for_routes,
+        )
+    except _IMPORT_OPERATIONAL_ERRORS as e:
+        logger.warning("Failed to register author watch routes: %s", e)
 
 
 # Enable CORS in development mode for local frontend development
