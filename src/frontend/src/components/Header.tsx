@@ -1,5 +1,7 @@
 import { useState, useRef, useMemo, forwardRef, useImperativeHandle } from 'react';
 
+import { NewReleasesButton } from './NewReleasesButton';
+
 import { useDismiss } from '../hooks/useDismiss';
 import { useMountEffect } from '../hooks/useMountEffect';
 import type {
@@ -37,6 +39,9 @@ interface HeaderProps {
   onDownloadsClick?: () => void;
   onWatchlistClick?: () => void;
   watchlistCount?: number;
+  onNewReleasesClick?: () => void;
+  newReleasesEnabled?: boolean;
+  newReleasesCount?: number;
   onSettingsClick?: () => void;
   isAdmin?: boolean;
   canAccessSettings?: boolean;
@@ -99,6 +104,9 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
       onDownloadsClick,
       onWatchlistClick,
       watchlistCount = 0,
+      onNewReleasesClick,
+      newReleasesEnabled = false,
+      newReleasesCount = 0,
       onSettingsClick,
       isAdmin = false,
       canAccessSettings,
@@ -399,6 +407,15 @@ export const Header = forwardRef<HeaderHandle, HeaderProps>(
             </div>
             <span className="hidden text-sm font-medium sm:inline">Watchlist</span>
           </button>
+        )}
+
+        {/* New Releases Button */}
+        {onNewReleasesClick && (
+          <NewReleasesButton
+            enabled={newReleasesEnabled}
+            unreadCount={newReleasesCount}
+            onClick={onNewReleasesClick}
+          />
         )}
 
         {/* Activity Button */}

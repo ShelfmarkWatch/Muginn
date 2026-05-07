@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { useState, useCallback, useRef, useMemo } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
 import { ActivitySidebar } from './components/activity';
@@ -38,11 +38,13 @@ import { useRealtimeStatus } from './hooks/useRealtimeStatus';
 import { useRequestPolicy } from './hooks/useRequestPolicy';
 import { useRequests } from './hooks/useRequests';
 import { useSearch } from './hooks/useSearch';
+import { useNewReleases } from './hooks/useNewReleases';
 import { primeSettingsCache } from './hooks/useSettings';
 import { useToast } from './hooks/useToast';
 import { useUrlSearch } from './hooks/useUrlSearch';
 import { primeUsersCache } from './hooks/useUsersFetch';
 import { LoginPage } from './pages/LoginPage';
+import { NewReleasesPage } from './pages/NewReleasesPage';
 import { WatchlistPage } from './pages/WatchlistPage';
 import {
   getSourceRecordInfo,
@@ -264,6 +266,12 @@ function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const [watchlistCount, setWatchlistCount] = useState(0);
+  const [newReleasesCount, setNewReleasesCount] = useState(0);
+  const { enabled: newReleasesEnabled, unreadCount: newReleasesUnread } = useNewReleases();
+  // Seed the new releases badge once the hook's async fetch completes
+  useEffect(() => {
+    setNewReleasesCount(newReleasesUnread);
+  }, [newReleasesUnread]);
   const { toasts, showToast, removeToast } = useToast();
   const { socket } = useSocket();
 
@@ -2436,6 +2444,9 @@ function App() {
           activeQueryField={activeQueryField}
           onWatchlistClick={() => navigate(location.pathname === '/watchlist' ? '/' : '/watchlist')}
           watchlistCount={watchlistCount}
+          onNewReleasesClick={() => navigate(location.pathname === '/new-releases' ? '/' : '/new-releases')}
+          newReleasesEnabled={newReleasesEnabled}
+          newReleasesCount={newReleasesCount}
         />
       </div>
 
@@ -2495,7 +2506,14 @@ function App() {
               onCountChange={setWatchlistCount}
             />
           ) : null}
-          {location.pathname !== '/watchlist' && <SearchSection
+          {location.pathname === '/new-releases' ? (
+            <NewReleasesPage
+              onShowToast={showToast}
+              onCountChange={setNewReleasesCount}
+              isAdmin={requestRoleIsAdmin}
+            />
+          ) : null}
+          {location.pathname !== '/watchlist' && location.pathname !== '/new-releases' && <SearchSection
             onSearch={handleSearchDispatch}
             isLoading={isSearching}
             isInitialState={isInitialState}
@@ -2529,7 +2547,7 @@ function App() {
             isAdmin={requestRoleIsAdmin}
           />}
 
-          {location.pathname !== '/watchlist' && <ResultsSection
+          {location.pathname !== '/watchlist' && location.pathname !== '/new-releases' && <ResultsSection
             books={books}
             visible={hasResults}
             onDetails={handleShowDetails}

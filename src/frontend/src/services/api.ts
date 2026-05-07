@@ -21,6 +21,12 @@ import type {
   WatchlistSummary,
 } from '../types/watchlist';
 import type {
+  CandidateActionResponse,
+  IgnoreAuthorResponse,
+  NewReleasesListResponse,
+  NewReleasesSummary,
+} from '../types/newReleases';
+import type {
   ActionResult,
   SettingsField,
   SettingsResponse,
@@ -68,6 +74,8 @@ const API = {
   activityHistory: `${API_BASE}/activity/history`,
   watchlistSummary: `${API_BASE}/watchlist/summary`,
   watchlist: `${API_BASE}/watchlist`,
+  newReleasesSummary: `${API_BASE}/new-releases/summary`,
+  newReleases: `${API_BASE}/new-releases`,
 };
 
 // Custom error class for authentication failures
@@ -1083,5 +1091,61 @@ export const updateSelfUser = async (
   return fetchJSON<AdminUser>(`${API_BASE}/users/me`, {
     method: 'PUT',
     body: JSON.stringify(data),
+  });
+};
+
+// ---------------------------------------------------------------------------
+// New Releases API
+// ---------------------------------------------------------------------------
+
+export const getNewReleasesSummary = async (): Promise<NewReleasesSummary> => {
+  return fetchJSON<NewReleasesSummary>(API.newReleasesSummary);
+};
+
+export const listNewReleaseCandidates = async (
+  options: { statuses?: string[]; minConfidence?: number } = {},
+): Promise<NewReleasesListResponse> => {
+  const params = new URLSearchParams();
+  if (options.statuses && options.statuses.length > 0) {
+    params.set('status', options.statuses.join(','));
+  }
+  if (options.minConfidence !== undefined) {
+    params.set('min_confidence', String(options.minConfidence));
+  }
+  const qs = params.toString();
+  return fetchJSON<NewReleasesListResponse>(`${API.newReleases}${qs ? `?${qs}` : ''}`);
+};
+
+export const markNewReleaseSeen = async (id: number): Promise<CandidateActionResponse> => {
+  return fetchJSON<CandidateActionResponse>(
+    `${API.newReleases}/${encodeURIComponent(String(id))}/seen`,
+    { method: 'POST' },
+  );
+};
+
+export const dismissNewRelease = async (id: number): Promise<CandidateActionResponse> => {
+  return fetchJSON<CandidateActionResponse>(
+    `${API.newReleases}/${encodeURIComponent(String(id))}/dismiss`,
+    { method: 'POST' },
+  );
+};
+
+export const markNewReleaseOwned = async (id: number): Promise<CandidateActionResponse> => {
+  return fetchJSON<CandidateActionResponse>(
+    `${API.newReleases}/${encodeURIComponent(String(id))}/mark-owned`,
+    { method: 'POST' },
+  );
+};
+
+export const ignoreNewReleaseAuthor = async (id: number): Promise<IgnoreAuthorResponse> => {
+  return fetchJSON<IgnoreAuthorResponse>(
+    `${API.newReleases}/${encodeURIComponent(String(id))}/ignore-author`,
+    { method: 'POST' },
+  );
+};
+
+export const triggerNewReleaseScan = async (): Promise<{ ok: boolean; message: string }> => {
+  return fetchJSON<{ ok: boolean; message: string }>(`${API.newReleases}/scan-now`, {
+    method: 'POST',
   });
 };
