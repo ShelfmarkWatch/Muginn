@@ -12,7 +12,6 @@ permissions: read-all
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository_owner }}/shelfmark
 jobs:
   check-changes:
     runs-on: ubuntu-latest
@@ -66,6 +65,11 @@ jobs:
         id: date
         run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
 
+      - name: Set lowercase image name
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_NAME=ghcr.io/${OWNER}/shelfmark" >> $GITHUB_ENV
+
       - name: Checkout repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
 
@@ -80,7 +84,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@030e881283bb7a6894de51c315a6bfe6a94e05cf # v6.0.0
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}${{ matrix.image_name_suffix }}
+          images: ${{ env.IMAGE_NAME }}${{ matrix.image_name_suffix }}
           tags: |
             type=raw,value=dev,enable={{is_default_branch}}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
@@ -110,7 +114,7 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: actions/attest-build-provenance@a2bbfa25375fe432b6a289bc6b6cd05ecd0c4c32 # v4.1.0
         with:
-          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}${{ matrix.image_name_suffix }}
+          subject-name: ${{ env.IMAGE_NAME }}${{ matrix.image_name_suffix }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
@@ -136,14 +140,20 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
 
+      - name: Set lowercase image name
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "IMAGE_NAME=ghcr.io/${OWNER}/shelfmark" >> $GITHUB_ENV
+          echo "OWNER_LC=${OWNER}" >> $GITHUB_ENV
+
       - name: Create legacy aliases
         run: |
           # Current image names (follows repo name)
-          STANDARD="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
-          LITE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}-lite"
+          STANDARD="${{ env.IMAGE_NAME }}"
+          LITE="${{ env.IMAGE_NAME }}-lite"
 
           # Legacy image names (hardcoded for backwards compatibility)
-          LEGACY="${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ env.LEGACY_NAME }}"
+          LEGACY="${{ env.REGISTRY }}/${{ env.OWNER_LC }}/${{ env.LEGACY_NAME }}"
           LEGACY_TOR="${LEGACY}-tor"
           LEGACY_EXTBP="${LEGACY}-extbp"
 
