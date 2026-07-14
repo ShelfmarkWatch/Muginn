@@ -21,26 +21,26 @@ dependencies = [
     "rarfile",
     "qbittorrent-api",
     "transmission-rpc",
-    "authlib>=1.7.1,<1.8",
-    "apprise>=1.10.0",
+    "authlib>=1.7.2,<1.8",
+    "apprise>=1.12.0",
 ]
 
 [project.optional-dependencies]
 browser = [
     "pyvirtualdisplay",
     "pyautogui",
-    "seleniumbase==4.48.4",
+    "seleniumbase==4.51.0",
     "python-xlib",
 ]
 
 [dependency-groups]
 dev = [
-    "basedpyright>=1.39.3",
+    "basedpyright>=1.39.9",
     "prek",
     "pytest",
     "pytest-cov",
     "pytest-xdist>=3.8.0",
-    "ruff==0.15.12",
+    "ruff==0.15.21",
     "vulture>=2.14",
 ]
 
