@@ -109,6 +109,11 @@ def _fetch_hardcover_books(author_id: int) -> list[dict[str, Any]]:
 
     Returns a list of flat candidate dicts with at minimum:
     ``provider``, ``provider_id``, ``title``, ``author``, ``book_data``.
+
+    The ``AUTHOR_BOOKS_BY_ID_QUERY`` response shape is
+    ``data.authors[0].contributions[].book`` (the helper unwraps it the same
+    way as ``shelfmark.new_releases.providers.hardcover``).
+    Non-author contributions (Foreword, Editor, ...) are skipped.
     """
     try:
         from shelfmark.metadata_providers.hardcover import (  # noqa: PLC0415
@@ -129,16 +134,33 @@ def _fetch_hardcover_books(author_id: int) -> list[dict[str, Any]]:
                 AUTHOR_BOOKS_BY_ID_QUERY,
                 {"authorId": author_id, "limit": _PAGE_SIZE, "offset": offset},
             )
-            books_raw: list[dict[str, Any]] = (
-                (result.get("data") or {})
-                .get("author", {})
-                .get("books", [])
-            ) or []
 
-            if not books_raw:
+            if not result:
                 break
 
-            for raw_book in books_raw:
+            authors_list = result.get("authors") or []
+            if not authors_list or not isinstance(authors_list[0], dict):
+                break
+
+            author_data = authors_list[0]
+            contributions = author_data.get("contributions") or []
+
+            if not contributions:
+                break
+
+            for row in contributions:
+                if not isinstance(row, dict):
+                    continue
+
+                # Skip non-author contributions (Foreword, Editor, etc.)
+                contribution = str(row.get("contribution") or "").strip()
+                if contribution and "author" not in contribution.casefold():
+                    continue
+
+                raw_book = row.get("book") or {}
+                if not isinstance(raw_book, dict) or not raw_book:
+                    continue
+
                 book_data_obj = provider._parse_book(raw_book)  # noqa: SLF001
                 if book_data_obj is None:
                     continue
@@ -171,7 +193,7 @@ def _fetch_hardcover_books(author_id: int) -> list[dict[str, Any]]:
                 }
                 all_candidates.append(candidate)
 
-            has_more = len(books_raw) >= _PAGE_SIZE
+            has_more = len(contributions) >= _PAGE_SIZE
             if not has_more:
                 break
             page += 1
@@ -205,7 +227,7 @@ def _fetch_openlibrary_books(ol_key: str) -> list[dict[str, Any]]:
         offset = 0
 
         while len(all_candidates) < _MAX_WORKS:
-            _rate_limiter.wait()
+            _rate_limiter.wait_if_needed()
             resp = http_requests.get(
                 works_url,
                 params={"limit": _PAGE_SIZE, "offset": offset, "fields": "key,title,covers,first_publish_date"},
@@ -271,7 +293,7 @@ def _resolve_openlibrary_author_key(author_name: str) -> str | None:
         )
         from shelfmark.download.network import get_ssl_verify  # noqa: PLC0415
 
-        _rate_limiter.wait()
+        _rate_limiter.wait_if_needed()
         resp = http_requests.get(
             f"{OPENLIBRARY_BASE_URL}/search/authors.json",
             params={"q": author_name, "limit": 1},
